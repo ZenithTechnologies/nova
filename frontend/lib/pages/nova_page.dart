@@ -53,7 +53,20 @@ class _NovaPageState extends State<NovaPage> {
             NovaStatus.ready => Stack(
               fit: StackFit.expand,
               children: [
-                _nova.buildView(),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    void follow(PointerEvent touch) => _nova.followTouch(
+                      touch.localPosition.dx / constraints.maxWidth * 2 - 1,
+                    );
+                    return Listener(
+                      onPointerDown: follow,
+                      onPointerMove: follow,
+                      onPointerUp: (_) => _nova.endTouch(),
+                      onPointerCancel: (_) => _nova.endTouch(),
+                      child: _nova.buildView(),
+                    );
+                  },
+                ),
                 NovaFlowMenu(categories: _categories(), toggles: _toggles()),
               ],
             ),

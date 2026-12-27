@@ -77,10 +77,11 @@ void main() {
       'fidget=none',
       'camera=waist',
       'autoFidgets=false',
-      'followPointer=true',
+      'followPointer=false',
       'userVisible=false',
       'lookX=0.0',
       'lookY=0.0',
+      'turnX=0.0',
     ]);
   });
 
@@ -140,7 +141,13 @@ void main() {
     rig.writes.clear();
 
     await tester.tapAt(row);
-    expect(rig.writes, isEmpty);
+    // The touch reaches Nova, who glances at it, and nothing else changes.
+    expect(rig.writes, [
+      'followPointer=true',
+      startsWith('turnX='),
+      'followPointer=false',
+      'turnX=0.0',
+    ]);
     expect(rig.touches, 1);
   });
 
@@ -209,14 +216,54 @@ void main() {
     await tester.tap(find.text('Follow My Finger'));
     await tester.tap(find.text('Auto Fidgets'));
     await tester.pumpAndSettle();
-    expect(rig.writes, ['followPointer=false', 'autoFidgets=true']);
+    expect(nova.followPointer, isFalse);
+    expect(rig.writes, ['autoFidgets=true']);
 
     await tapIcon(tester, camera);
     await tester.tap(find.text('Follow My Finger'));
     await tester.pumpAndSettle();
-    expect(rig.writes.last, 'followPointer=true');
+    expect(nova.followPointer, isTrue);
     expect(find.text('Portrait').hitTestable(), findsOneWidget);
     expect(rig.touches, 0);
+  });
+
+  testWidgets('follows the finger, then faces forward when it lifts', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    rig.writes.clear();
+    final finger = await tester.startGesture(const Offset(195, 300));
+    await finger.moveTo(const Offset(390, 300));
+    await finger.moveTo(const Offset(-50, 300));
+    expect(rig.writes, [
+      'followPointer=true',
+      'turnX=0.0',
+      'turnX=1.0',
+      'turnX=-1.0',
+    ]);
+    rig.writes.clear();
+    await finger.up();
+    expect(rig.writes, ['followPointer=false', 'turnX=0.0']);
+
+    // The system can take a touch away, for example for a notification.
+    final cancelled = await tester.startGesture(const Offset(380, 300));
+    rig.writes.clear();
+    await cancelled.cancel();
+    expect(rig.writes, ['followPointer=false', 'turnX=0.0']);
+  });
+
+  testWidgets('ignores the finger while following is off', (tester) async {
+    await pumpPage(tester);
+    final finger = await tester.startGesture(const Offset(380, 300));
+    rig.writes.clear();
+    // Switching off during a touch faces her forward at once.
+    await tester.tap(find.text('Follow My Finger'));
+    expect(rig.writes, ['followPointer=false', 'turnX=0.0']);
+    rig.writes.clear();
+    await finger.moveTo(const Offset(0, 300));
+    await finger.up();
+    await tester.dragFrom(const Offset(195, 300), const Offset(100, 0));
+    expect(rig.writes, isEmpty);
   });
 
   testWidgets('the action highlight clears when the file ends the fidget', (
