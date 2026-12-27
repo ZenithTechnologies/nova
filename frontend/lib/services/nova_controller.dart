@@ -6,7 +6,7 @@ import '../models/nova_options.dart';
 
 // Names inside the Rive file. They are case-sensitive, and this is the only
 // file in the app that should know them.
-const _asset = 'assets/rive/nova.riv';
+const _asset = 'assets/rive/nova_2.riv';
 const _artboard = 'Nova - Expressions Design';
 const _stateMachine = 'Nova';
 const _viewModel = 'NovaViewModel';
@@ -19,6 +19,7 @@ const _followPointer = 'followPointer';
 const _userVisible = 'userVisible';
 const _lookX = 'lookX';
 const _lookY = 'lookY';
+const _turnX = 'turnX';
 
 /// A problem with Nova that is worth showing on screen.
 class NovaException implements Exception {
@@ -76,6 +77,9 @@ class NovaController extends ChangeNotifier {
   bool get followPointer => _followsPointer;
   bool _followsPointer = true;
 
+  /// Whether Nova is following a touch right now.
+  bool _followingTouch = false;
+
   bool get autoFidgets => _playsAutoFidgets;
   bool _playsAutoFidgets = false;
 
@@ -111,11 +115,13 @@ class NovaController extends ChangeNotifier {
     rig.setEnum(_fidget, _currentFidget.riveValue);
     rig.setEnum(_camera, _currentCamera.riveValue);
     rig.setBool(_autoFidgets, _playsAutoFidgets);
-    rig.setBool(_followPointer, _followsPointer);
+    // Only on during a touch. See [followTouch].
+    rig.setBool(_followPointer, false);
     // Reserved for face tracking.
     rig.setBool(_userVisible, false);
     rig.setNumber(_lookX, 0);
     rig.setNumber(_lookY, 0);
+    rig.setNumber(_turnX, 0);
   }
 
   /// Holds [expression] until another is chosen. Nova's file cancels a
@@ -148,13 +154,35 @@ class NovaController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether Nova looks toward a touch.
+  /// Whether Nova looks and turns toward a touch.
   void setFollowPointer(bool enabled) {
-    final rig = _rig;
-    if (rig == null) return;
-    rig.setBool(_followPointer, enabled);
+    if (_rig == null) return;
+    if (!enabled) endTouch();
     _followsPointer = enabled;
     notifyListeners();
+  }
+
+  /// Turns Nova toward a touch at [x], from -1 (left edge of the view) to 1
+  /// (right edge), until [endTouch]. Does nothing unless [followPointer] is on.
+  /// Nova's file finds the touch for her eyes by itself, and smooths the turn.
+  void followTouch(double x) {
+    final rig = _rig;
+    if (rig == null || !_followsPointer) return;
+    if (!_followingTouch) {
+      _followingTouch = true;
+      rig.setBool(_followPointer, true);
+    }
+    rig.setNumber(_turnX, x.clamp(-1.0, 1.0));
+  }
+
+  /// Faces Nova forward again. Left on, the file would keep her eyes on the
+  /// last place touched.
+  void endTouch() {
+    final rig = _rig;
+    if (rig == null || !_followingTouch) return;
+    _followingTouch = false;
+    rig.setBool(_followPointer, false);
+    rig.setNumber(_turnX, 0);
   }
 
   /// Whether Nova plays a random fidget after idling for a while.
@@ -288,7 +316,7 @@ class _RiveNovaRig implements NovaRig {
     for (final name in const [_autoFidgets, _followPointer, _userVisible]) {
       bind(_bools, name, viewModel.boolean(name));
     }
-    for (final name in const [_lookX, _lookY]) {
+    for (final name in const [_lookX, _lookY, _turnX]) {
       bind(_numbers, name, viewModel.number(name));
     }
 
