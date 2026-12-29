@@ -6,9 +6,9 @@ import '../models/nova_options.dart';
 
 // Names inside the Rive file. They are case-sensitive, and this is the only
 // file in the app that should know them.
-const _asset = 'assets/rive/nova_2.riv';
-const _artboard = 'Nova - Expressions Design';
-const _stateMachine = 'Nova';
+const _asset = 'assets/rive/nova_with_mouth.riv';
+const _artboard = 'Nova - Painted';
+const _stateMachine = 'State Machine 1';
 const _viewModel = 'NovaViewModel';
 
 const _expression = 'expression';
@@ -20,6 +20,10 @@ const _userVisible = 'userVisible';
 const _lookX = 'lookX';
 const _lookY = 'lookY';
 const _turnX = 'turnX';
+const _mouth = 'mouth';
+const _mood = 'mood';
+const _smirk = 'smirk';
+const _mouthOpen = 'mouthOpen';
 
 /// A problem with Nova that is worth showing on screen.
 class NovaException implements Exception {
@@ -72,7 +76,23 @@ class NovaController extends ChangeNotifier {
   NovaFidget _currentFidget = NovaFidget.none;
 
   NovaCamera get camera => _currentCamera;
-  NovaCamera _currentCamera = NovaCamera.waist;
+  NovaCamera _currentCamera = NovaCamera.portrait;
+
+  NovaMouth get mouth => _currentMouth;
+  NovaMouth _currentMouth = NovaMouth.rest;
+
+  /// -100 is a frown, 0 resting, 40 a closed smile, 65 a toothy smile and 100
+  /// a grin.
+  double get mood => _currentMood;
+  double _currentMood = 0;
+
+  /// From 0 to 100.
+  double get smirk => _currentSmirk;
+  double _currentSmirk = 0;
+
+  /// How far voice volume opens the mouth, from 0 to 100.
+  double get mouthOpen => _currentMouthOpen;
+  double _currentMouthOpen = 0;
 
   bool get followPointer => _followsPointer;
   bool _followsPointer = true;
@@ -122,6 +142,10 @@ class NovaController extends ChangeNotifier {
     rig.setNumber(_lookX, 0);
     rig.setNumber(_lookY, 0);
     rig.setNumber(_turnX, 0);
+    rig.setEnum(_mouth, _currentMouth.riveValue);
+    rig.setNumber(_mood, _currentMood);
+    rig.setNumber(_smirk, _currentSmirk);
+    rig.setNumber(_mouthOpen, _currentMouthOpen);
   }
 
   /// Holds [expression] until another is chosen. Nova's file cancels a
@@ -151,6 +175,41 @@ class NovaController extends ChangeNotifier {
     if (rig == null) return;
     rig.setEnum(_camera, camera.riveValue);
     _currentCamera = camera;
+    notifyListeners();
+  }
+
+  void setMouth(NovaMouth mouth) {
+    final rig = _rig;
+    if (rig == null) return;
+    rig.setEnum(_mouth, mouth.riveValue);
+    _currentMouth = mouth;
+    notifyListeners();
+  }
+
+  /// See [mood] for the range.
+  void setMood(double mood) {
+    final rig = _rig;
+    if (rig == null) return;
+    _currentMood = mood.clamp(-100.0, 100.0);
+    rig.setNumber(_mood, _currentMood);
+    notifyListeners();
+  }
+
+  /// See [smirk] for the range.
+  void setSmirk(double smirk) {
+    final rig = _rig;
+    if (rig == null) return;
+    _currentSmirk = smirk.clamp(0.0, 100.0);
+    rig.setNumber(_smirk, _currentSmirk);
+    notifyListeners();
+  }
+
+  /// See [mouthOpen] for the range.
+  void setMouthOpen(double amount) {
+    final rig = _rig;
+    if (rig == null) return;
+    _currentMouthOpen = amount.clamp(0.0, 100.0);
+    rig.setNumber(_mouthOpen, _currentMouthOpen);
     notifyListeners();
   }
 
@@ -310,13 +369,20 @@ class _RiveNovaRig implements NovaRig {
       }
     }
 
-    for (final name in const [_expression, _fidget, _camera]) {
+    for (final name in const [_expression, _fidget, _camera, _mouth]) {
       bind(_enums, name, viewModel.enumerator(name));
     }
     for (final name in const [_autoFidgets, _followPointer, _userVisible]) {
       bind(_bools, name, viewModel.boolean(name));
     }
-    for (final name in const [_lookX, _lookY, _turnX]) {
+    for (final name in const [
+      _lookX,
+      _lookY,
+      _turnX,
+      _mood,
+      _smirk,
+      _mouthOpen,
+    ]) {
       bind(_numbers, name, viewModel.number(name));
     }
 

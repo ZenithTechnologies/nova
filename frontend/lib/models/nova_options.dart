@@ -45,3 +45,19 @@ enum NovaCamera {
   final String riveValue;
   final String label;
 }
+
+/// Mouth shapes for speech.
+enum NovaMouth {
+  rest('rest', 'Rest'),
+  mbp('mbp', 'M B P'),
+  ah('ah', 'Ah'),
+  ee('ee', 'Ee'),
+  oh('oh', 'Oh'),
+  oo('oo', 'Oo'),
+  fv('fv', 'F V'),
+  l('l', 'L');
+
+  const NovaMouth(this.riveValue, this.label);
+  final String riveValue;
+  final String label;
+}
